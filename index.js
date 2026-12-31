@@ -7,7 +7,7 @@ import shp from "./shp/index";
 
 export function open(shp, dbf, options) {
   if (typeof dbf === "string") {
-    if (!/\.dbf$/.test(dbf)) dbf += ".dbf";
+    if (!/\.dbf$/i.test(dbf)) dbf += ".dbf";
     dbf = path(dbf, options);
   } else if (dbf instanceof ArrayBuffer || dbf instanceof Uint8Array) {
     dbf = array(dbf);
@@ -15,8 +15,16 @@ export function open(shp, dbf, options) {
     dbf = stream(dbf);
   }
   if (typeof shp === "string") {
-    if (!/\.shp$/.test(shp)) shp += ".shp";
-    if (dbf === undefined) dbf = path(shp.substring(0, shp.length - 4) + ".dbf", options).catch(function() {});
+    if (!/\.shp$/i.test(shp)) shp += ".shp";
+    if (dbf === undefined) {
+      var base = shp.substring(0, shp.length - 4);
+      var ext = shp.slice(-4);
+      var dbfExt = ext === ".SHP" ? ".DBF" : ".dbf";
+      var altExt = dbfExt === ".DBF" ? ".dbf" : ".DBF";
+      dbf = path(base + dbfExt, options).catch(function() {
+        if (ext !== ".shp") return path(base + altExt, options).catch(function() {});
+      });
+    }
     shp = path(shp, options);
   } else if (shp instanceof ArrayBuffer || shp instanceof Uint8Array) {
     shp = array(shp);
@@ -32,7 +40,7 @@ export function open(shp, dbf, options) {
 
 export function openShp(source, options) {
   if (typeof source === "string") {
-    if (!/\.shp$/.test(source)) source += ".shp";
+    if (!/\.shp$/i.test(source)) source += ".shp";
     source = path(source, options);
   } else if (source instanceof ArrayBuffer || source instanceof Uint8Array) {
     source = array(source);
@@ -47,7 +55,7 @@ export function openDbf(source, options) {
   if (options && options.encoding != null) encoding = options.encoding;
   encoding = new TextDecoder(encoding);
   if (typeof source === "string") {
-    if (!/\.dbf$/.test(source)) source += ".dbf";
+    if (!/\.dbf$/i.test(source)) source += ".dbf";
     source = path(source, options);
   } else if (source instanceof ArrayBuffer || source instanceof Uint8Array) {
     source = array(source);

@@ -1,4 +1,6 @@
 var fs = require("fs"),
+    os = require("os"),
+    path = require("path"),
     tape = require("tape"),
     shapefile = require("../");
 
@@ -17,6 +19,35 @@ testConversion("polylines");
 testConversion("polygons");
 testConversion("null");
 testConversion("ignore-properties", {ignoreProperties: true});
+
+tape("shapefile.read(uppercase .SHP/.DBF)", function(test) {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), "shapefile-upper-"));
+  var shpPath = path.join(dir, "POINTS.SHP");
+  var dbfPath = path.join(dir, "POINTS.DBF");
+  fs.copyFileSync("test/points.shp", shpPath);
+  fs.copyFileSync("test/points.dbf", dbfPath);
+  function cleanup() {
+    fs.unlinkSync(shpPath);
+    fs.unlinkSync(dbfPath);
+    fs.rmdirSync(dir);
+  }
+  Promise.all([
+    shapefile.read(shpPath),
+    shapefile.openShp(shpPath).then(function(source) { return source.cancel(); }),
+    shapefile.openDbf(dbfPath).then(function(source) { return source.cancel(); })
+  ]).then(function(results) {
+    var actual = results[0];
+    var expected = JSON.parse(fs.readFileSync("test/points.json", "utf8"));
+    actual.features.forEach(fixActualProperties);
+    expected.features.forEach(fixExpectedProperties);
+    test.deepEqual(actual, expected);
+    cleanup();
+    test.end();
+  }).catch(function(error) {
+    cleanup();
+    test.end(error);
+  });
+});
 
 function testConversion(name, options) {
   tape("shapefile.read(" + name + ")", function(test) {
